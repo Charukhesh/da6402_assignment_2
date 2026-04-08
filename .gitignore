@@ -1,0 +1,8 @@
+wandb/
+data/images/
+data/annotations/
+data/images.tar.gz
+data/annotations.tar.gz
+data/__pycache__
+models/__pycache__
+checkpoints/checkpoints.md
