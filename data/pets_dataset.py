@@ -56,7 +56,7 @@ class OxfordIIITPetDataset(Dataset):
             else:
                 print(f"{filename} already exists, skipping download.")
 
-    def _parse_bbox(self, xml_path):
+    def _parse_bbox(self, xml_path, width, height):
         """Parses XML and returns pixel coordinates [cx, cy, w, h]"""
         tree = ET.parse(xml_path)
         root = tree.getroot()
@@ -71,7 +71,7 @@ class OxfordIIITPetDataset(Dataset):
         cx = xmin + w/2
         cy = ymin + h/2
         # Return as pixel values to match VGG11Localizer skeleton
-        return np.array([cx, cy, w, h], dtype=np.float32)
+        return np.array([cx/width, cy/height, w/width, h/height], dtype=np.float32)
 
     def __len__(self):
         return len(self.image_names)
@@ -79,7 +79,10 @@ class OxfordIIITPetDataset(Dataset):
     def __getitem__(self, idx):
         img_name = self.image_names[idx]
         img_path = os.path.join(self.images_dir, f'{img_name}.jpg')
+        
+        # Load image and get original dimensions
         image = np.array(Image.open(img_path).convert("RGB"))
+        H, W = image.shape[:2] # Numpy format is (H, W, C)
         
         label = self.labels[idx]
 
@@ -87,20 +90,46 @@ class OxfordIIITPetDataset(Dataset):
         mask = np.array(Image.open(mask_path))
         mask = (mask - 1).astype(np.float32)
 
+        # Parse Bbox (returns normalized [cx, cy, w, h])
         xml_path = os.path.join(self.xml_dir, f'{img_name}.xml')
         if os.path.exists(xml_path):
-            bbox = self._parse_bbox(xml_path)
+            bbox = self._parse_bbox(xml_path, W, H)
         else:
-            bbox = np.zeros(4, dtype=np.float32)
+            bbox = np.array([0.0, 0.0, 0.0, 0.0], dtype=np.float32)
 
         if self.transform:
-            augmented = self.transform(image=image, mask=mask)
+            # Albumentations 'coco' format is [xmin, ymin, width, height]
+            # Convert our [cx, cy, w, h] to [xmin, ymin, w, h]
+            xmin = bbox[0] - bbox[2] / 2
+            ymin = bbox[1] - bbox[3] / 2
+            alb_bbox = [xmin, ymin, bbox[2], bbox[3]]
+
+            # Apply transformation
+            # Note: We pass [alb_bbox] because Albumentations expects a list of boxes
+            augmented = self.transform(
+                image=image, 
+                mask=mask, 
+                bboxes=[alb_bbox], 
+                class_labels=[label]
+            )
+            
             image = augmented['image']
             mask = augmented['mask']
+            
+            # Retrieve transformed bbox
+            if len(augmented['bboxes']) > 0:
+                new_bbox = augmented['bboxes'][0]
+                # Convert [xmin, ymin, w, h] back to [cx, cy, w, h]
+                cx = new_bbox[0] + new_bbox[2] / 2
+                cy = new_bbox[1] + new_bbox[3] / 2
+                bbox = np.array([cx, cy, new_bbox[2], new_bbox[3]], dtype=np.float32)
+            else:
+                # If the transform (like a tight crop) removed the box, return zeros
+                bbox = np.array([0.0, 0.0, 0.0, 0.0], dtype=np.float32)
 
         return {
-            "image": image,
-            "label": torch.tensor(label),
-            "bbox": torch.tensor(bbox),
+            "image": image,              # Tensor [3, 224, 224]
+            "label": torch.tensor(label, dtype=torch.long),
+            "bbox": torch.tensor(bbox, dtype=torch.float32), # Normalized [0, 1]
             "mask": torch.as_tensor(mask, dtype=torch.long)
         }

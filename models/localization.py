@@ -21,19 +21,13 @@ class VGG11Localizer(nn.Module):
         # Adaptive pooling to flatten spatial features (VGG11 output is 512 channels)
         self.avgpool = nn.AdaptiveAvgPool2d((7, 7))
         
-        # Regression Head
         self.head = nn.Sequential(
-            nn.Linear(512 * 7 * 7, 512),
-            nn.ReLU(inplace=True),
-            CustomDropout(p=dropout_p),
-            
-            nn.Linear(512, 256),
-            nn.ReLU(inplace=True),
-            
-            nn.Linear(256, 4),
-            # We use Sigmoid to get normalized [0, 1] values first, 
-            # then scale them to pixels in the forward pass.
-            nn.Sigmoid() 
+            nn.Linear(512 * 7 * 7, 512), # Index 0
+            nn.ReLU(True),                # Index 1
+            nn.Linear(512, 256),         # Index 2 (File has weight here)
+            nn.ReLU(True),                # Index 3
+            nn.Linear(256, 4),           # Index 4 (File has weight here)
+            nn.Sigmoid()                  # Index 5
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -48,18 +42,8 @@ class VGG11Localizer(nn.Module):
         batch_size, _, H, W = x.shape
         
         # Feature extraction
-        x_feat = self.encoder(x)
-        x_feat = self.avgpool(x_feat)
-        x_feat = torch.flatten(x_feat, 1)
+        x = self.encoder(x)
+        x = self.avgpool(x)
         
         # Regression: produces values in [0, 1] due to Sigmoid
-        normalized_coords = self.head(x_feat)
-        
-        # Scale back to pixel space as required by the skeleton docstring
-        # normalized_coords: [cx, cy, w, h] (all 0-1)
-        # We need a scale vector: [W, H, W, H]
-        scale = torch.tensor([W, H, W, H], device=x.device, dtype=x.dtype)
-        
-        pixel_coords = normalized_coords * scale
-        
-        return pixel_coords
+        return self.head(torch.flatten(x, 1))

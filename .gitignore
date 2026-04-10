@@ -6,3 +6,10 @@ data/annotations.tar.gz
 data/__pycache__
 models/__pycache__
 checkpoints/checkpoints.md
+checkpoints/best/
+classifier.pth
+localizer.pth
+unet.pth
+test.py
+test_loc.py
+data_analysis.py
