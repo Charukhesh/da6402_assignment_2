@@ -188,24 +188,6 @@ def validate(model, loader, criterion_dict, device, task='classification'):
 
     return metrics
 
-import torchvision.models as models
-def load_vgg_pretrained_weights(custom_model):
-    print("Loading official ImageNet weights (Deep State-Dict Mapping)...")
-    official_vgg = models.vgg11_bn(weights=models.VGG11_BN_Weights.IMAGENET1K_V1)
-    
-    # Filter only Conv and BN layers from both models
-    # Note: official_vgg.features contains the layers we need
-    off_layers = [m for m in official_vgg.features if isinstance(m, (nn.Conv2d, nn.BatchNorm2d))]
-    cust_layers = [m for m in custom_model.modules() if isinstance(m, (nn.Conv2d, nn.BatchNorm2d))]
-    
-    with torch.no_grad():
-        for off, cust in zip(off_layers, cust_layers):
-            # load_state_dict copies weights, bias, running_mean, and running_var
-            cust.load_state_dict(off.state_dict())
-            
-    print(f"Successfully transplanted {len(off_layers)} layers with full buffers!")
-    return official_vgg.classifier
-
 def main(args):
     # Initialize W&B
     wandb.init(project="DA6401_Assignment2", config=args, name=f"{args.task}_{args.lr}")
@@ -232,15 +214,8 @@ def main(args):
     # Model Selection
     if args.task == 'classification':
         model = VGG11Classifier(num_classes=37, dropout_p=args.dropout).to(device)
-
-        load_vgg_pretrained_weights(model.encoder)
     elif args.task == 'localization':
         model = VGG11Localizer(dropout_p=args.dropout).to(device)
-
-        checkpoint = torch.load("checkpoints/best/best_classification.pth", map_location=device)
-        encoder_weights = {k: v for k, v in checkpoint.items() if k.startswith("encoder.")}
-        model.load_state_dict(encoder_weights, strict=False)
-        print(f"Successfully loaded {len(encoder_weights)} encoder layers from classification checkpoint!")
     elif args.task == 'segmentation':
         model = VGG11UNet(num_classes=3, dropout_p=args.dropout).to(device)
     else:

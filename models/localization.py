@@ -1,7 +1,6 @@
 import torch
 import torch.nn as nn
-from .vgg11 import VGG11Encoder
-from .layers import CustomDropout
+from models.vgg11 import VGG11Encoder
 
 class VGG11Localizer(nn.Module):
     """VGG11-based localizer."""
@@ -38,9 +37,6 @@ class VGG11Localizer(nn.Module):
             Bounding box coordinates [B, 4] in (x_center, y_center, width, height) 
             format in original image pixel space.
         """
-        # Get input image dimensions for scaling
-        batch_size, _, H, W = x.shape
-        
         # Feature extraction
         x = self.encoder(x)
         x = self.avgpool(x)
