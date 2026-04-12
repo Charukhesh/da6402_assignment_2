@@ -39,7 +39,7 @@ class MultiTaskPerceptionModel(nn.Module):
         
         # Heads
         self.classification_head = classifier_model.head
-        #self.localization_head = localizer_model.head
+        # self.localization_head = localizer_model.head
         self.localization_head = localizer_model
         
         # UNet Parts
@@ -59,6 +59,7 @@ class MultiTaskPerceptionModel(nn.Module):
         print("Mean", x.mean(),"Std", x.std())
         print("Size",x.shape[-2:])
         
+        '''
         # Scaling
         x = x / 255.0 
 
@@ -74,7 +75,8 @@ class MultiTaskPerceptionModel(nn.Module):
         print("Min", x.min(), "Max",x.max())
         print("Mean", x.mean(),"Std", x.std())
         print("Size",x.shape[-2:])
-
+        '''
+        
         # 1. Shared Encoder Pass
         bottleneck, skips = self.encoder(x, return_features=True)
         
@@ -101,7 +103,7 @@ class MultiTaskPerceptionModel(nn.Module):
         seg_logits = self.seg_final_conv(self.seg_dropout(d1))
         if seg_logits.shape[-2:] != (H, W):
             seg_logits = F.interpolate(seg_logits, size=(H, W), mode='bilinear', align_corners=False)
-        
+
         return {
             "classification": cls_logits,
             "localization": loc_coords,

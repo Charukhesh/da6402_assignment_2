@@ -190,7 +190,7 @@ def validate(model, loader, criterion_dict, device, task='classification'):
 
 def main(args):
     # Initialize W&B
-    wandb.init(project="DA6401_Assignment2", config=args, name=f"{args.task}_{args.lr}")
+    wandb.init(project="DL_Assignment2", config=args, name=f"{args.task}_{args.lr}")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Data
