@@ -39,8 +39,8 @@ class MultiTaskPerceptionModel(nn.Module):
         
         # Heads
         self.classification_head = classifier_model.head
-        # self.localization_head = localizer_model.head
-        self.localization_head = localizer_model
+        self.localization_head = localizer_model.head
+        # self.localization_head = localizer_model
         
         # UNet Parts
         self.up5 = unet_model.up5
@@ -86,8 +86,8 @@ class MultiTaskPerceptionModel(nn.Module):
         
         # 3. Localization
         # Head returns [0, 1]. Multiply by pixels [W, H, W, H]
-        #norm_coords = self.localization_head(torch.flatten(self.avgpool(bottleneck), 1))
-        norm_coords = self.localization_head(x)
+        norm_coords = self.localization_head(torch.flatten(self.avgpool(bottleneck), 1))
+        # norm_coords = self.localization_head(x)
         print("Norm min", norm_coords.min().item(), "Norm max", norm_coords.max().item())
         scale = torch.tensor([W, H, W, H], device=x.device, dtype=x.dtype).view(1, 4)
         loc_coords = norm_coords * scale
